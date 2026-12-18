@@ -16,6 +16,11 @@ prompt, a payment), they hand the tab back to you and continue once you click **
 It works in Chrome, Edge, Brave, Arc, Helium, Vivaldi, Opera and Chromium (via the extension), and in Firefox, Firefox
 Developer Edition and Firefox Nightly (beta, via the WebExtension or directly over WebDriver BiDi).
 
+### Safari on macOS (experimental)
+
+This fork adds a local development build for signed-in Safari tabs. It requires the relay built from this branch.
+See [Safari setup and limitations](SAFARI.md) before using the standard installer below.
+
 ## Install
 
 ```sh

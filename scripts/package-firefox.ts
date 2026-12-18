@@ -120,7 +120,7 @@ async function collectDirEntries(dir: string): Promise<ZipEntry[]> {
   return entries
 }
 
-export async function buildHelpersBundle(jsDir = pageJsDir): Promise<string> {
+export async function buildHelpersBundle(jsDir = pageJsDir, engine: "firefox" | "webkit" = "firefox"): Promise<string> {
   const [helpers, naming, capture, injected] = await Promise.all([
     readFile(path.join(jsDir, "helpers.js"), "utf8"),
     readFile(path.join(jsDir, "naming.js"), "utf8"),
@@ -155,7 +155,7 @@ export async function buildHelpersBundle(jsDir = pageJsDir): Promise<string> {
     "        frameSeq: typeof frameSeq === \"number\" ? frameSeq : 0,",
     "        testIdAttributeName: \"data-testid\",",
     "        stableRafCount: 1,",
-    "        browserName: \"firefox\",",
+    `        browserName: "${engine}",`,
     "        shouldPrependErrorPrefix: false,",
     "        isUtilityWorld: true,",
     "        customEngines: [],",
@@ -216,22 +216,16 @@ async function buildSourceArchive(at: string, version: string, outPath: string):
   await writeFile(outPath, buildDeterministicZip(entries))
 }
 
-export async function packageFirefox(
-  at = root,
-  options: { distDir?: string; releaseDir?: string } = {},
-): Promise<{ distDir: string; zip: string; sourceZip: string; version: string }> {
+export async function stageWebExtension(at: string, dist: string, engine: "firefox" | "webkit") {
   const src = path.join(at, "firefox-ext")
-  const dist = options.distDir ?? path.join(at, "dist-firefox")
-  const release = options.releaseDir ?? path.join(at, "release")
   const version: string = (await Bun.file(path.join(at, "cli", "package.json")).json()).version
 
   await rm(dist, { recursive: true, force: true })
   await mkdir(path.join(dist, "icons"), { recursive: true })
-  await mkdir(release, { recursive: true })
 
   // Build readable, unminified classic IIFE bundles from TypeScript via Vite.
   for (const entry of ["background", "content", "ui"] as const) {
-    await $`bunx vite build -c vite.firefox.config.ts`
+    await $`bun run vite build -c vite.firefox.config.ts`
       .cwd(at)
       .env({ ...process.env, BROWSE_FF_ENTRY: entry, BROWSE_FF_OUT_DIR: dist })
       .quiet()
@@ -245,12 +239,36 @@ export async function packageFirefox(
     await cp(path.join(at, "public", "icons", icon), path.join(dist, "icons", icon))
   }
 
-  const bundle = await buildHelpersBundle(path.join(at, "rust", "crates", "browse-page", "js"))
+  const bundle = await buildHelpersBundle(path.join(at, "rust", "crates", "browse-page", "js"), engine)
   await writeFile(path.join(dist, "helpers-bundle.js"), bundle)
 
   const manifest = await Bun.file(path.join(dist, "manifest.json")).json()
   applyManifestVersion(manifest, version)
+  if (engine === "webkit") {
+    delete manifest.browser_specific_settings
+    delete manifest.options_ui.open_in_tab
+    delete manifest.content_scripts[0].match_about_blank
+    manifest.description = "Share selected Safari tabs with agents through the local Browse relay."
+    manifest.permissions = ["tabs", "storage", "webNavigation", "http://*/*", "https://*/*"]
+    manifest.content_scripts[0].matches = ["http://*/*", "https://*/*"]
+    for (const page of ["popup.html", "options.html"]) {
+      const file = path.join(dist, page)
+      const html = await readFile(file, "utf8")
+      await writeFile(file, html.replaceAll("Firefox", "Safari").replaceAll("browse firefox --webext", "browse pair"))
+    }
+  }
   await writeFile(path.join(dist, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n")
+  return version
+}
+
+export async function packageFirefox(
+  at = root,
+  options: { distDir?: string; releaseDir?: string } = {},
+): Promise<{ distDir: string; zip: string; sourceZip: string; version: string }> {
+  const dist = options.distDir ?? path.join(at, "dist-firefox")
+  const release = options.releaseDir ?? path.join(at, "release")
+  const version = await stageWebExtension(at, dist, "firefox")
+  await mkdir(release, { recursive: true })
 
   const zip = path.join(release, `browse-firefox-${version}.zip`)
   const sourceZip = path.join(release, `browse-firefox-source-${version}.zip`)

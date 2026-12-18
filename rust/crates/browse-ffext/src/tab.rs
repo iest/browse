@@ -415,6 +415,7 @@ impl Drop for AttachLeaseGuard {
 }
 
 pub struct FfExtTabDriver {
+    network_quiet_supported: bool,
     pub(crate) shared: Arc<SharedTab>,
     observer_id: u64,
 }
@@ -502,7 +503,8 @@ impl FfExtTabDriver {
             return Err(DriverError::Closed(reason));
         }
 
-        let driver = Arc::new(Self { shared, observer_id: guard.disarm() });
+        let network_quiet_supported = info.get("networkQuiet").and_then(Value::as_bool).unwrap_or(true);
+        let driver = Arc::new(Self { shared, observer_id: guard.disarm(), network_quiet_supported });
         if let Err(err) = driver.refresh_frames().await {
             let _ = driver
                 .shared
@@ -884,6 +886,9 @@ impl TabDriver for FfExtTabDriver {
     }
 
     async fn network_quiet(&self, quiet: Duration, max: Duration, disarm: NetQuietDisarm) -> DriverResult<NetQuiet> {
+        if !self.network_quiet_supported {
+            return Err(DriverError::Unsupported("network quiet unavailable"));
+        }
         let deadline = Instant::now() + max;
         let mut wake = self.shared.net_wake.subscribe();
         let answer = loop {

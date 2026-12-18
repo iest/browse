@@ -43,7 +43,11 @@ fn ff_hello(profile: &str, mode: &str, nonce: &str, ecdh: Option<&str>) -> Value
 }
 
 async fn pair_ff_with_code(port: u16, profile: &str, code: &str) -> (Socket, String, Value) {
-    let mut socket = connect_ff(port, Some(FF_ORIGIN)).await.expect("moz-extension origin accepted");
+    pair_webext(port, profile, code, FF_ORIGIN, "Firefox").await
+}
+
+async fn pair_webext(port: u16, profile: &str, code: &str, origin: &str, browser: &str) -> (Socket, String, Value) {
+    let mut socket = connect_ff(port, Some(origin)).await.expect("extension origin accepted");
     let nonce = b64url(&random_bytes::<32>());
     let secret = loop {
         if let Ok(key) = p256::SecretKey::from_slice(&random_bytes::<32>()) {
@@ -51,7 +55,9 @@ async fn pair_ff_with_code(port: u16, profile: &str, code: &str) -> (Socket, Str
         }
     };
     let pub_key = b64url(secret.public_key().to_encoded_point(false).as_bytes());
-    send(&mut socket, ff_hello(profile, "code", &nonce, Some(&pub_key))).await;
+    let mut hello = ff_hello(profile, "code", &nonce, Some(&pub_key));
+    hello["params"]["browser"] = browser.into();
+    send(&mut socket, hello).await;
 
     let challenge = next(&mut socket).await;
     assert_eq!(challenge["method"], "auth.challenge");
@@ -105,6 +111,20 @@ async fn pair_ff_with_token(port: u16, profile: &str, token: &str) -> (Socket, V
     assert_eq!(ready["type"], "event");
     assert_eq!(ready["event"], "relay.ready");
     (socket, ready)
+}
+
+#[tokio::test]
+async fn safari_pairs_on_the_authenticated_webextension_route() {
+    let h = harness().await;
+    let port = h.handle.port();
+    let origin = "safari-web-extension://123E4567-E89B-12D3-A456-426614174000";
+    assert_eq!(connect_ff(port, Some("safari-web-extension://invalid")).await.unwrap_err(), 403);
+    assert_eq!(connect_ff(port, Some(&format!("{origin}.example.org"))).await.unwrap_err(), 403);
+    let code = pairing::mint_pairing_code(&h.paths, pairing::PAIRING_CODE_TTL_MS, None).unwrap();
+    let (_socket, _, ready) = pair_webext(port, "safari-test", &code, origin, "Safari").await;
+    assert!(ready["params"]["browserName"].as_str().unwrap().starts_with("Safari on "));
+    assert_eq!(h.handle.relay.extension_status()["browserConnected"], true);
+    assert!(matches!(h.handle.relay.target_for(None).await.unwrap(), BrowserRef::Direct(_)));
 }
 
 #[tokio::test]

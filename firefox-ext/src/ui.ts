@@ -1,7 +1,7 @@
 // Popup and options UI script for OpenCode Browse (Firefox MV2 WebExtension).
 
 import { isShareableTabUrl } from "./autopair"
-import { ffBrowser, hasFfBrowser } from "./browser"
+import { ffBrowser, hasFfBrowser, isSafariExtension } from "./browser"
 import "../ui.css"
 
 export type UiTab = {
@@ -144,25 +144,27 @@ export function computeUiViewModel(
   const canToggle = Boolean(active) && (authorized || shareable)
   const buttonLabel = authorized ? "Stop sharing" : "Share this tab"
 
+  const browserName = isSafariExtension() ? "Safari" : "Firefox"
+  const command = isSafariExtension() ? "browse pair" : "browse firefox --webext"
   const pendingAddr = data.pendingPair?.address || data.address
   let bannerTone: "success" | "warn" = "warn"
   let bannerText = pendingAddr
-    ? `Enter the pairing code from browse firefox --webext to confirm pairing with ${pendingAddr}.`
-    : "Enter the pairing code from browse firefox --webext below to confirm pairing."
+    ? `Enter the pairing code from ${command} to confirm pairing with ${pendingAddr}.`
+    : `Enter the pairing code from ${command} below to confirm pairing.`
 
   if (options.pairMode === "blocked") {
     bannerTone = "warn"
     bannerText =
-      "Pairing request ignored because Firefox is already paired. To switch relays, enter a new code below or Unpair first."
+      `Pairing request ignored because ${browserName} is already paired. To switch relays, enter a new code below or Unpair first.`
   } else if (connected) {
     bannerTone = "success"
     bannerText = data.address
-      ? `Firefox is paired with OpenCode Browse (${data.address}). You can close this tab.`
-      : "Firefox is paired with OpenCode Browse. You can close this tab."
+      ? `${browserName} is paired with OpenCode Browse (${data.address}). You can close this tab.`
+      : `${browserName} is paired with OpenCode Browse. You can close this tab.`
   } else if (options.pairMode === "scrubbed") {
     bannerTone = "warn"
     bannerText =
-      "Pairing codes in URLs are scrubbed for security. Enter the code from browse firefox --webext below to confirm pairing."
+      `Pairing codes in URLs are scrubbed for security. Enter the code from ${command} below to confirm pairing.`
   } else if (status === "refused" || status === "incompatible") {
     bannerTone = "warn"
     bannerText = "Pairing could not complete. Enter a fresh code below."

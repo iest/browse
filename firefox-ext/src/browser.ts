@@ -156,6 +156,14 @@ export interface FirefoxBrowserApi {
   }
 }
 
+export function isSafariExtension(): boolean {
+  return globalThis.location?.protocol === "safari-web-extension:"
+}
+
+export function canObserveNetwork(): boolean {
+  return !isSafariExtension() && Boolean(ffBrowser().webRequest)
+}
+
 export function ffBrowser(): FirefoxBrowserApi {
   return (globalThis as unknown as { browser: FirefoxBrowserApi }).browser
 }

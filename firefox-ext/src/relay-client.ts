@@ -21,7 +21,7 @@ import {
   isJsonObject,
 } from "../../src/shared/wire"
 
-import { ffBrowser } from "./browser"
+import { canObserveNetwork, ffBrowser, isSafariExtension } from "./browser"
 
 const PAIRING_FILE = "relay-pairing.json"
 
@@ -154,11 +154,12 @@ export function createFirefoxRelayClient(options: {
     route: firefoxExtensionRoute,
     defaultPort: defaultRelayPort,
     allowLegacy: false,
-    capabilities: FIREFOX_CAPABILITIES,
+    capabilities: FIREFOX_CAPABILITIES.filter((cap) => cap !== extensionCapabilityNetQuiet || canObserveNetwork()),
     parseAddress: parseLocalAddress,
     readPairingFile: readBundledPairingFile,
     manifestVersion: () => ffBrowser().runtime.getManifest().version,
     browserInfo: async () => {
+      if (isSafariExtension()) return { name: "Safari", version: navigator.userAgent.match(/Version\/([\d.]+)/)?.[1] ?? "" }
       try {
         const getBrowserInfo = ffBrowser().runtime.getBrowserInfo
         if (getBrowserInfo) {

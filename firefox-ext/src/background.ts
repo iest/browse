@@ -4,8 +4,10 @@
 
 import { decodeNetworkCaptureParams, firefoxHelperBundleVersion } from "../../src/shared/wire"
 import {
+  canObserveNetwork,
   ffBrowser,
   hasFfBrowser,
+  isSafariExtension,
   type BrowserEventTarget,
   type BrowserFrameInfo,
   type BrowserNavDetails,
@@ -345,6 +347,7 @@ export function createBackgroundController(net: NetworkManager, onBadgeUpdate: (
           url: tab.url || "about:blank",
           leaseId,
           helpersVersion: firefoxHelperBundleVersion,
+          networkQuiet: canObserveNetwork(),
         }
       }
 
@@ -381,6 +384,7 @@ export function createBackgroundController(net: NetworkManager, onBadgeUpdate: (
         if (!isCurrent()) throw { code: "disconnected", message: "connection closed during captureNetwork" }
         if (parsed.enabled) {
           requireGrant(parsed.tabId, isCurrent)
+          if (!canObserveNetwork()) throw { code: "unsupported", message: "network capture unavailable" }
           net.enableCaptureLease(parsed.tabId, {
             leaseId: parsed.leaseId,
             bodies: parsed.bodies,
@@ -399,6 +403,7 @@ export function createBackgroundController(net: NetworkManager, onBadgeUpdate: (
 
       case "tabs.armNetQuiet": {
         const { tabId } = requireGrant(params.tabId, isCurrent)
+        if (!canObserveNetwork()) throw { code: "unsupported", message: "network quiet unavailable" }
         const durationMs = typeof params.durationMs === "number" && params.durationMs > 0 ? params.durationMs : undefined
         net.armNetQuiet(tabId, durationMs)
         return { ok: true }
@@ -553,7 +558,7 @@ export function createBackgroundController(net: NetworkManager, onBadgeUpdate: (
         const revalidate = () => assertGrantStillValid(tabId, grant, isCurrent, "frame.evalMain")
         const frameId = typeof params.frameId === "number" ? params.frameId : 0
         const scripting = ffBrowser().scripting
-        if (!scripting || typeof scripting.executeScript !== "function") {
+        if (isSafariExtension() || !scripting || typeof scripting.executeScript !== "function") {
           throw { code: "unsupported", message: "MAIN world execution (browser.scripting unavailable)" }
         }
         const expectedDocToken =

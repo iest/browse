@@ -7,6 +7,7 @@
 // 3. When `bodies: true`, request body bytes/formData are capped BEFORE decoding/serialization.
 
 import {
+  canObserveNetwork,
   ffBrowser,
   type BrowserHttpHeader,
   type BrowserRequestBody,
@@ -635,7 +636,7 @@ export function createNetworkManager(onBadgeChange?: () => void) {
 
     ffBrowser().webNavigation.onCommitted.addListener((d) => {
       if (!isTracked(d.tabId)) return
-      if (d.frameId === 0) armNetQuiet(d.tabId)
+      if (d.frameId === 0 && canObserveNetwork()) armNetQuiet(d.tabId)
       emitFn("nav.committed", {
         tabId: d.tabId,
         frameId: d.frameId,
@@ -644,7 +645,7 @@ export function createNetworkManager(onBadgeChange?: () => void) {
       })
     })
 
-    ffBrowser().webNavigation.onDOMContentLoaded.addListener((d) => {
+    ffBrowser().webNavigation.onDOMContentLoaded?.addListener((d) => {
       if (!isTracked(d.tabId)) return
       emitFn("nav.domContentLoaded", { tabId: d.tabId, frameId: d.frameId, url: d.url || "" })
     })
@@ -654,12 +655,12 @@ export function createNetworkManager(onBadgeChange?: () => void) {
       emitFn("nav.completed", { tabId: d.tabId, frameId: d.frameId, url: d.url || "" })
     })
 
-    ffBrowser().webNavigation.onReferenceFragmentUpdated.addListener((d) => {
+    ffBrowser().webNavigation.onReferenceFragmentUpdated?.addListener((d) => {
       if (!isTracked(d.tabId)) return
       emitFn("nav.urlChanged", { tabId: d.tabId, frameId: d.frameId, url: d.url || "" })
     })
 
-    ffBrowser().webNavigation.onHistoryStateUpdated.addListener((d) => {
+    ffBrowser().webNavigation.onHistoryStateUpdated?.addListener((d) => {
       if (!isTracked(d.tabId)) return
       emitFn("nav.urlChanged", { tabId: d.tabId, frameId: d.frameId, url: d.url || "" })
     })
