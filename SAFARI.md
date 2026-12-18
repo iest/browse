@@ -49,4 +49,7 @@ uploads and recording are unavailable. Capturing whichever tab happens to be vis
 `swift scripts/safari-smoke.swift` runs the packaged content scripts against a local form in a non-persistent
 WKWebView with a simulated message sender. `bun test test/safari-extension.test.ts` checks packaging and tab
 permissions. `cargo test --manifest-path rust/Cargo.toml -p browse-relay --lib ffext_tests` exercises the
-WebSocket handshake. Live Safari pairing, background reconnection and profile behaviour still need manual testing.
+WebSocket handshake. Safari 27 passed a live test of pairing, relay reconnection, navigation, snapshot and tab
+closure. Snapshot requests default to 30 seconds on Safari because background messages can take several seconds
+each. Use `--timeout` in milliseconds to override this. Tab closure can still time out; check Safari before retrying.
+Multiple profiles and live form interaction still need testing.

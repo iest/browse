@@ -299,6 +299,7 @@ async fn p0_isolated_eval_is_refused_without_wire_send_while_packaged_ops_and_do
     });
 
     let tab = driver.attach(&TargetId::from("9")).await.unwrap();
+    assert_eq!(tab.default_snapshot_timeout_ms(), None);
     let mut evs = tab.events();
     let realm = Realm { frame: FrameId::from("9:0"), world: World::Isolated };
 
@@ -640,6 +641,22 @@ fn net_activity_ignores_static_assets_and_tracks_inflight() {
     let (s, _) = net.status(t0 + Duration::from_millis(700), Duration::from_millis(200));
     assert!(s.quiet);
     assert_eq!(s.inflight, 0);
+}
+
+#[tokio::test]
+async fn safari_allows_for_throttled_snapshot_round_trips() {
+    let (transport, mut peer) = ws_pair().await;
+    let driver = FfExtBrowserDriver::from_transport(transport, HelloInfo { browser: "Safari".into(), version: "27".into() });
+    let peer_task = tokio::spawn(async move {
+        let attach = recv_json(&mut peer).await;
+        send_json(&mut peer, json!({ "id": attach["id"], "result": { "tabId": 1, "networkQuiet": false } })).await;
+        let frames = recv_json(&mut peer).await;
+        send_json(&mut peer, json!({ "id": frames["id"], "result": [{ "frameId": 0, "parentFrameId": -1 }] })).await;
+        peer
+    });
+    let tab = driver.attach(&TargetId::from("1")).await.unwrap();
+    assert_eq!(tab.default_snapshot_timeout_ms(), Some(30_000));
+    let _peer = peer_task.await.unwrap();
 }
 
 #[tokio::test]

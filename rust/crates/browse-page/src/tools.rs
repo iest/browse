@@ -381,7 +381,12 @@ async fn navigate_in(c: &Ctx, args: &Value) -> Result<Map<String, Value>> {
 
 async fn snapshot_tool(ctx: ToolContext, args: Value) -> Result<ToolOutput> {
     let c = open(&ctx, &args).await?;
-    let options = snapshot::Options::from_args(&args);
+    let mut options = snapshot::Options::from_args(&args);
+    if args.get("timeout").is_none()
+        && let Some(ms) = c.page.driver().default_snapshot_timeout_ms()
+    {
+        options.timeout_ms = ms;
+    }
     let output = snapshot::snapshot(&c.page, &c.tab_state, &options).await;
     c.page.release().await;
     let text = output?;

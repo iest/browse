@@ -940,6 +940,10 @@ pub enum NetQuietDisarm {
 /// Drivers own their internal frame tree, document ids, isolated worlds, and session routing.
 #[async_trait]
 pub trait TabDriver: Send + Sync {
+    fn default_snapshot_timeout_ms(&self) -> Option<u64> {
+        None
+    }
+
     /// Subscribe to normalized page events. On `RecvError::Lagged`, re-sync with `frames()`.
     fn events(&self) -> broadcast::Receiver<PageEvent>;
 

@@ -415,13 +415,14 @@ impl Drop for AttachLeaseGuard {
 }
 
 pub struct FfExtTabDriver {
+    safari: bool,
     network_quiet_supported: bool,
     pub(crate) shared: Arc<SharedTab>,
     observer_id: u64,
 }
 
 impl FfExtTabDriver {
-    pub async fn attach(transport: Arc<FfExtTransport>, tab_id: i64) -> DriverResult<Arc<Self>> {
+    pub async fn attach(transport: Arc<FfExtTransport>, tab_id: i64, safari: bool) -> DriverResult<Arc<Self>> {
         // Establish lease identity and register synchronous control observer BEFORE `tabs.attach`
         // so lifecycle events always apply before dependent RPC replies are resolved.
         let lease_id = transport.next_lease_id("attach");
@@ -504,7 +505,7 @@ impl FfExtTabDriver {
         }
 
         let network_quiet_supported = info.get("networkQuiet").and_then(Value::as_bool).unwrap_or(true);
-        let driver = Arc::new(Self { shared, observer_id: guard.disarm(), network_quiet_supported });
+        let driver = Arc::new(Self { shared, observer_id: guard.disarm(), network_quiet_supported, safari });
         if let Err(err) = driver.refresh_frames().await {
             let _ = driver
                 .shared
@@ -764,6 +765,11 @@ impl Drop for FfExtTabDriver {
 
 #[async_trait]
 impl TabDriver for FfExtTabDriver {
+    fn default_snapshot_timeout_ms(&self) -> Option<u64> {
+        // Safari can throttle both capture and the following rememberRefs round trip.
+        self.safari.then_some(30_000)
+    }
+
     fn events(&self) -> broadcast::Receiver<PageEvent> {
         self.shared.events.subscribe()
     }

@@ -218,7 +218,8 @@ impl BrowserDriver for FfExtBrowserDriver {
 
     async fn attach(&self, target: &TargetId) -> DriverResult<Arc<dyn TabDriver>> {
         let tab_id = target.as_str().parse::<i64>().map_err(|_| DriverError::Stale)?;
-        let tab = FfExtTabDriver::attach(self.transport.clone(), tab_id).await?;
+        let safari = self.info.browser.split_whitespace().next() == Some("Safari");
+        let tab = FfExtTabDriver::attach(self.transport.clone(), tab_id, safari).await?;
         Ok(tab)
     }
 
